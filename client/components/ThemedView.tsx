@@ -22,5 +22,5 @@ export function ThemedView({
         ? lightColor
         : theme.backgroundRoot;
 
-  return <View style={[{ backgroundColor }, style]} {...otherProps} />;
+  return <View style={[{ backgroundColor, flex: 1 }, style]} {...otherProps} />;
 }
