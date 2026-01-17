@@ -8,9 +8,10 @@ import * as Haptics from "expo-haptics";
 import { ThemedText } from "@/components/ThemedText";
 import { ThemedView } from "@/components/ThemedView";
 import { StatCard } from "@/components/StatCard";
+import { ActivityGraph } from "@/components/ActivityGraph";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius, DispositionColors } from "@/constants/theme";
-import { getSessionStats, resetSessionStats, getTasksDueToday } from "@/lib/storage";
+import { getSessionStats, resetSessionStats, getTasksDueToday, getDailyStats, getLeadsByStatus } from "@/lib/storage";
 import type { SessionStats } from "@/types";
 
 interface StatsScreenProps {
@@ -24,12 +25,18 @@ export default function StatsScreen({ navigation }: StatsScreenProps) {
 
   const [stats, setStats] = useState<SessionStats | null>(null);
   const [tasksDueToday, setTasksDueToday] = useState(0);
+  const [dailyData, setDailyData] = useState<Array<{ date: string; calls: number; meetings: number; won: number }>>([]);
+  const [clientsWonCount, setClientsWonCount] = useState(0);
 
   const loadData = useCallback(async () => {
     const sessionStats = await getSessionStats();
     setStats(sessionStats);
     const todayTasks = await getTasksDueToday();
     setTasksDueToday(todayTasks.length);
+    const daily = await getDailyStats();
+    setDailyData(daily);
+    const wonLeads = await getLeadsByStatus("won");
+    setClientsWonCount(wonLeads.length);
   }, []);
 
   useEffect(() => {
@@ -162,18 +169,43 @@ export default function StatsScreen({ navigation }: StatsScreenProps) {
         </View>
 
         <View style={styles.statsGrid}>
-          <StatCard
-            title="Meetings"
-            value={stats.meetingsBooked}
-            icon="calendar"
-            color={DispositionColors.meetingBooked}
-          />
-          <StatCard
-            title="Won"
-            value={stats.won}
-            icon="check-circle"
-            color={DispositionColors.won}
-          />
+          <Pressable style={{ flex: 1 }} onPress={() => navigation.navigate("Calendar")}>
+            <StatCard
+              title="Meetings"
+              value={stats.meetingsBooked}
+              icon="calendar"
+              color={DispositionColors.meetingBooked}
+            />
+          </Pressable>
+          <Pressable style={{ flex: 1 }} onPress={() => navigation.navigate("ClientsWon")}>
+            <StatCard
+              title="Won"
+              value={stats.won}
+              icon="check-circle"
+              color={DispositionColors.won}
+            />
+          </Pressable>
+        </View>
+
+        <ActivityGraph data={dailyData} />
+
+        <View style={styles.quickLinks}>
+          <Pressable
+            style={[styles.quickLink, { backgroundColor: theme.surface }]}
+            onPress={() => navigation.navigate("Calendar")}
+          >
+            <Feather name="calendar" size={20} color={theme.primary} />
+            <ThemedText>View Calendar</ThemedText>
+            <Feather name="chevron-right" size={18} color={theme.textSecondary} />
+          </Pressable>
+          <Pressable
+            style={[styles.quickLink, { backgroundColor: theme.surface }]}
+            onPress={() => navigation.navigate("ClientsWon")}
+          >
+            <Feather name="award" size={20} color={DispositionColors.won} />
+            <ThemedText>Clients Won ({clientsWonCount})</ThemedText>
+            <Feather name="chevron-right" size={18} color={theme.textSecondary} />
+          </Pressable>
         </View>
 
         <View style={[styles.tasksDue, { backgroundColor: theme.surface }]}>
@@ -314,6 +346,16 @@ const styles = StyleSheet.create({
     marginTop: Spacing.md,
   },
   settingsButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+    padding: Spacing.lg,
+    borderRadius: BorderRadius.lg,
+  },
+  quickLinks: {
+    gap: Spacing.sm,
+  },
+  quickLink: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.md,

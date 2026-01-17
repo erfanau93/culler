@@ -307,3 +307,47 @@ export async function updateSettings(updates: Record<string, any>): Promise<Reco
   await AsyncStorage.setItem(KEYS.SETTINGS, JSON.stringify(updated));
   return updated;
 }
+
+export async function updateSMSTemplate(id: string, updates: Partial<SMSTemplate>): Promise<SMSTemplate | null> {
+  const templates = await getSMSTemplates();
+  const index = templates.findIndex((t) => t.id === id);
+  if (index === -1) return null;
+  templates[index] = { ...templates[index], ...updates };
+  await AsyncStorage.setItem(KEYS.SMS_TEMPLATES, JSON.stringify(templates));
+  return templates[index];
+}
+
+export async function deleteSMSTemplate(id: string): Promise<boolean> {
+  const templates = await getSMSTemplates();
+  const filtered = templates.filter((t) => t.id !== id);
+  await AsyncStorage.setItem(KEYS.SMS_TEMPLATES, JSON.stringify(filtered));
+  return true;
+}
+
+export async function getDailyStats(): Promise<Array<{ date: string; calls: number; meetings: number; won: number }>> {
+  const callLogs = await getCallLogs();
+  const dailyMap = new Map<string, { calls: number; meetings: number; won: number }>();
+
+  const today = new Date();
+  for (let i = 6; i >= 0; i--) {
+    const date = new Date(today);
+    date.setDate(date.getDate() - i);
+    const dateStr = date.toISOString().split("T")[0];
+    dailyMap.set(dateStr, { calls: 0, meetings: 0, won: 0 });
+  }
+
+  callLogs.forEach((log) => {
+    const dateStr = new Date(log.startedAt).toISOString().split("T")[0];
+    if (dailyMap.has(dateStr)) {
+      const current = dailyMap.get(dateStr)!;
+      current.calls++;
+      if (log.disposition === "meeting_booked") current.meetings++;
+      if (log.disposition === "won") current.won++;
+    }
+  });
+
+  return Array.from(dailyMap.entries()).map(([date, stats]) => ({
+    date,
+    ...stats,
+  }));
+}

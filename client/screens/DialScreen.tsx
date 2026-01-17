@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { View, StyleSheet, Linking, Platform, TextInput } from "react-native";
+import { View, StyleSheet, Linking, Platform, TextInput, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { Feather } from "@expo/vector-icons";
@@ -13,6 +13,8 @@ import { DispositionButton } from "@/components/DispositionButton";
 import { EmptyState } from "@/components/EmptyState";
 import { SMSTemplateModal } from "@/components/SMSTemplateModal";
 import { EmailTemplateModal } from "@/components/EmailTemplateModal";
+import { DateTimePickerModal } from "@/components/DateTimePickerModal";
+import { QuickSMSModal } from "@/components/QuickSMSModal";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import {
@@ -49,6 +51,9 @@ export default function DialScreen({ navigation }: DialScreenProps) {
 
   const [showSMSModal, setShowSMSModal] = useState(false);
   const [showEmailModal, setShowEmailModal] = useState(false);
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [showQuickSMS, setShowQuickSMS] = useState(false);
+  const [pendingDisposition, setPendingDisposition] = useState<DispositionType | null>(null);
   const [lastDisposition, setLastDisposition] = useState<DispositionType | undefined>();
   const [processedLead, setProcessedLead] = useState<Lead | null>(null);
 
@@ -107,10 +112,26 @@ export default function DialScreen({ navigation }: DialScreenProps) {
     }
   };
 
-  const handleDisposition = async (disposition: DispositionType) => {
-    if (!currentLead || !activeCampaign) return;
-
+  const handleDispositionPress = (disposition: DispositionType) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    
+    if (disposition === "meeting_booked" || disposition === "call_back") {
+      setPendingDisposition(disposition);
+      setShowDatePicker(true);
+    } else {
+      processDisposition(disposition);
+    }
+  };
+
+  const handleDateConfirm = (date: Date) => {
+    if (pendingDisposition) {
+      processDisposition(pendingDisposition, date.getTime());
+    }
+    setPendingDisposition(null);
+  };
+
+  const processDisposition = async (disposition: DispositionType, scheduledTime?: number) => {
+    if (!currentLead || !activeCampaign) return;
 
     const leadToProcess = currentLead;
 
@@ -158,7 +179,7 @@ export default function DialScreen({ navigation }: DialScreenProps) {
     await updateSessionStats(updates);
 
     if (disposition === "call_back" || disposition === "follow_up") {
-      const scheduleTime = Date.now() + (disposition === "call_back" ? 3600000 : 86400000);
+      const scheduleTime = scheduledTime || Date.now() + (disposition === "call_back" ? 3600000 : 86400000);
       await saveTask({
         leadId: currentLead.id,
         leadName: `${currentLead.firstName} ${currentLead.lastName}`,
@@ -171,12 +192,13 @@ export default function DialScreen({ navigation }: DialScreenProps) {
     }
 
     if (disposition === "meeting_booked") {
+      const scheduleTime = scheduledTime || Date.now() + 86400000;
       await saveTask({
         leadId: currentLead.id,
         leadName: `${currentLead.firstName} ${currentLead.lastName}`,
         leadPhone: currentLead.phone,
         type: "meeting",
-        scheduledFor: Date.now() + 86400000,
+        scheduledFor: scheduleTime,
         isCompleted: false,
         notes,
       });
@@ -219,6 +241,11 @@ export default function DialScreen({ navigation }: DialScreenProps) {
     setLastDisposition(undefined);
   };
 
+  const handleQuickSMS = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setShowQuickSMS(true);
+  };
+
   const handleSkip = () => {
     if (!currentLead || dialQueue.length <= 1) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -229,7 +256,7 @@ export default function DialScreen({ navigation }: DialScreenProps) {
 
   const handleDNC = async () => {
     if (!currentLead) return;
-    await handleDisposition("dnc");
+    await processDisposition("dnc");
   };
 
   const handleLeadPress = () => {
@@ -303,37 +330,48 @@ export default function DialScreen({ navigation }: DialScreenProps) {
             <View style={styles.dispositionRow}>
               <DispositionButton
                 disposition="not_answered"
-                onPress={() => handleDisposition("not_answered")}
+                onPress={() => handleDispositionPress("not_answered")}
               />
               <DispositionButton
                 disposition="not_interested"
-                onPress={() => handleDisposition("not_interested")}
+                onPress={() => handleDispositionPress("not_interested")}
               />
             </View>
             <View style={styles.dispositionRow}>
               <DispositionButton
                 disposition="follow_up"
-                onPress={() => handleDisposition("follow_up")}
+                onPress={() => handleDispositionPress("follow_up")}
               />
               <DispositionButton
                 disposition="call_back"
-                onPress={() => handleDisposition("call_back")}
+                onPress={() => handleDispositionPress("call_back")}
               />
             </View>
             <View style={styles.dispositionRow}>
               <DispositionButton
                 disposition="meeting_booked"
-                onPress={() => handleDisposition("meeting_booked")}
+                onPress={() => handleDispositionPress("meeting_booked")}
               />
               <DispositionButton
                 disposition="won"
-                onPress={() => handleDisposition("won")}
+                onPress={() => handleDispositionPress("won")}
               />
             </View>
           </View>
         </View>
       ) : (
         <View style={styles.callSection}>
+          {isCallActive ? (
+            <Pressable
+              style={[styles.quickSmsButton, { backgroundColor: theme.surface }]}
+              onPress={handleQuickSMS}
+            >
+              <Feather name="message-square" size={18} color={theme.primary} />
+              <ThemedText type="small" style={{ color: theme.primary }}>
+                Send SMS
+              </ThemedText>
+            </Pressable>
+          ) : null}
           <CallButton
             onPress={handleCall}
             isActive={isCallActive}
@@ -354,6 +392,27 @@ export default function DialScreen({ navigation }: DialScreenProps) {
         onClose={handleEmailModalClose}
         lead={processedLead}
         disposition={lastDisposition}
+      />
+
+      <DateTimePickerModal
+        visible={showDatePicker}
+        onClose={() => {
+          setShowDatePicker(false);
+          setPendingDisposition(null);
+        }}
+        onConfirm={handleDateConfirm}
+        title={
+          pendingDisposition === "meeting_booked"
+            ? "Schedule Meeting"
+            : "Schedule Call Back"
+        }
+        showTime={true}
+      />
+
+      <QuickSMSModal
+        visible={showQuickSMS}
+        onClose={() => setShowQuickSMS(false)}
+        lead={currentLead}
       />
     </ThemedView>
   );
@@ -382,6 +441,15 @@ const styles = StyleSheet.create({
   callSection: {
     alignItems: "center",
     paddingVertical: Spacing.xl,
+    gap: Spacing.md,
+  },
+  quickSmsButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.full,
   },
   dispositionSection: {
     gap: Spacing.lg,

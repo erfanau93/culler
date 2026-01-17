@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   View,
   StyleSheet,
@@ -6,6 +6,8 @@ import {
   Pressable,
   Alert,
   Platform,
+  TextInput,
+  ScrollView,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -13,10 +15,20 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
+import { Button } from "@/components/Button";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
-import { getSettings, updateSettings, clearAllData } from "@/lib/storage";
+import {
+  getSettings,
+  updateSettings,
+  clearAllData,
+  getSMSTemplates,
+  saveSMSTemplate,
+  updateSMSTemplate,
+  deleteSMSTemplate,
+} from "@/lib/storage";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
+import type { SMSTemplate } from "@/types";
 
 interface SettingsScreenProps {
   navigation: any;
@@ -40,14 +52,22 @@ export default function SettingsScreen({ navigation }: SettingsScreenProps) {
     },
   });
 
-  useEffect(() => {
-    loadSettings();
-  }, []);
+  const [templates, setTemplates] = useState<SMSTemplate[]>([]);
+  const [editingTemplate, setEditingTemplate] = useState<SMSTemplate | null>(null);
+  const [showEditor, setShowEditor] = useState(false);
+  const [templateName, setTemplateName] = useState("");
+  const [templateContent, setTemplateContent] = useState("");
 
-  const loadSettings = async () => {
+  const loadData = useCallback(async () => {
     const savedSettings = await getSettings();
     setSettings(savedSettings);
-  };
+    const savedTemplates = await getSMSTemplates();
+    setTemplates(savedTemplates);
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   const handleToggle = async (key: string, value: boolean) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -57,6 +77,68 @@ export default function SettingsScreen({ navigation }: SettingsScreenProps) {
     };
     setSettings(newSettings);
     await updateSettings(newSettings);
+  };
+
+  const handleEditTemplate = (template: SMSTemplate) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setEditingTemplate(template);
+    setTemplateName(template.name);
+    setTemplateContent(template.content);
+    setShowEditor(true);
+  };
+
+  const handleNewTemplate = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setEditingTemplate(null);
+    setTemplateName("");
+    setTemplateContent("");
+    setShowEditor(true);
+  };
+
+  const handleSaveTemplate = async () => {
+    if (!templateName.trim() || !templateContent.trim()) return;
+
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+    if (editingTemplate) {
+      await updateSMSTemplate(editingTemplate.id, {
+        name: templateName,
+        content: templateContent,
+      });
+    } else {
+      await saveSMSTemplate({
+        name: templateName,
+        content: templateContent,
+        isDefault: false,
+      });
+    }
+
+    setShowEditor(false);
+    setEditingTemplate(null);
+    setTemplateName("");
+    setTemplateContent("");
+    loadData();
+  };
+
+  const handleDeleteTemplate = async (template: SMSTemplate) => {
+    if (template.isDefault) return;
+
+    const confirmDelete = async () => {
+      await deleteSMSTemplate(template.id);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      loadData();
+    };
+
+    if (Platform.OS === "web") {
+      if (window.confirm(`Delete "${template.name}" template?`)) {
+        confirmDelete();
+      }
+    } else {
+      Alert.alert("Delete Template", `Delete "${template.name}"?`, [
+        { text: "Cancel", style: "cancel" },
+        { text: "Delete", style: "destructive", onPress: confirmDelete },
+      ]);
+    }
   };
 
   const handleClearData = () => {
@@ -81,6 +163,17 @@ export default function SettingsScreen({ navigation }: SettingsScreenProps) {
       );
     }
   };
+
+  const insertVariable = (variable: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setTemplateContent(templateContent + variable);
+  };
+
+  const variableChips = [
+    { label: "First Name", value: "{{firstName}}" },
+    { label: "Last Name", value: "{{lastName}}" },
+    { label: "Company", value: "{{company}}" },
+  ];
 
   const SettingRow = ({
     icon,
@@ -118,6 +211,94 @@ export default function SettingsScreen({ navigation }: SettingsScreenProps) {
     </View>
   );
 
+  if (showEditor) {
+    return (
+      <KeyboardAwareScrollViewCompat
+        style={{ flex: 1, backgroundColor: theme.backgroundRoot }}
+        contentContainerStyle={[
+          styles.container,
+          {
+            paddingTop: headerHeight + Spacing.xl,
+            paddingBottom: insets.bottom + Spacing.xl,
+          },
+        ]}
+      >
+        <View style={styles.editorHeader}>
+          <Pressable onPress={() => setShowEditor(false)} style={styles.backButton}>
+            <Feather name="arrow-left" size={24} color={theme.text} />
+          </Pressable>
+          <ThemedText type="h4">
+            {editingTemplate ? "Edit Template" : "New Template"}
+          </ThemedText>
+        </View>
+
+        <View style={styles.editorField}>
+          <ThemedText type="small" style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+            Template Name
+          </ThemedText>
+          <TextInput
+            style={[
+              styles.input,
+              {
+                backgroundColor: theme.surface,
+                color: theme.text,
+                borderColor: theme.border,
+              },
+            ]}
+            value={templateName}
+            onChangeText={setTemplateName}
+            placeholder="e.g. Follow Up"
+            placeholderTextColor={theme.textSecondary}
+          />
+        </View>
+
+        <View style={styles.editorField}>
+          <ThemedText type="small" style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+            Variables (tap to insert)
+          </ThemedText>
+          <View style={styles.chipRow}>
+            {variableChips.map((chip) => (
+              <Pressable
+                key={chip.value}
+                style={[styles.chip, { backgroundColor: theme.surface }]}
+                onPress={() => insertVariable(chip.value)}
+              >
+                <ThemedText type="small" style={{ color: theme.primary }}>
+                  {chip.label}
+                </ThemedText>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.editorField}>
+          <ThemedText type="small" style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+            Message Content
+          </ThemedText>
+          <TextInput
+            style={[
+              styles.textArea,
+              {
+                backgroundColor: theme.surface,
+                color: theme.text,
+                borderColor: theme.border,
+              },
+            ]}
+            value={templateContent}
+            onChangeText={setTemplateContent}
+            placeholder="Hey {{firstName}}, thanks for chatting..."
+            placeholderTextColor={theme.textSecondary}
+            multiline
+          />
+        </View>
+
+        <Button onPress={handleSaveTemplate} style={styles.saveButton}>
+          Save Template
+        </Button>
+      </KeyboardAwareScrollViewCompat>
+    );
+  }
+
   return (
     <KeyboardAwareScrollViewCompat
       style={{ flex: 1, backgroundColor: theme.backgroundRoot }}
@@ -129,6 +310,70 @@ export default function SettingsScreen({ navigation }: SettingsScreenProps) {
         },
       ]}
     >
+      <View style={styles.section}>
+        <ThemedText
+          type="small"
+          style={[styles.sectionTitle, { color: theme.textSecondary }]}
+        >
+          Auto SMS
+        </ThemedText>
+        <View style={styles.sectionContent}>
+          <SettingRow
+            icon="message-square"
+            title="Follow Up SMS"
+            subtitle="Show SMS modal after marking as Follow Up"
+            value={settings.autoSms.follow_up}
+            onToggle={(val) => handleToggle("follow_up", val)}
+          />
+          <SettingRow
+            icon="calendar"
+            title="Meeting SMS"
+            subtitle="Show SMS modal after booking meeting"
+            value={settings.autoSms.meeting_booked}
+            onToggle={(val) => handleToggle("meeting_booked", val)}
+          />
+        </View>
+      </View>
+
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <ThemedText
+            type="small"
+            style={[styles.sectionTitle, { color: theme.textSecondary }]}
+          >
+            SMS Templates
+          </ThemedText>
+          <Pressable
+            style={[styles.addButton, { backgroundColor: theme.primary }]}
+            onPress={handleNewTemplate}
+          >
+            <Feather name="plus" size={16} color="#000" />
+          </Pressable>
+        </View>
+        <View style={styles.sectionContent}>
+          {templates.map((template) => (
+            <Pressable
+              key={template.id}
+              style={[styles.templateRow, { backgroundColor: theme.surface }]}
+              onPress={() => handleEditTemplate(template)}
+              onLongPress={() => handleDeleteTemplate(template)}
+            >
+              <View style={styles.templateInfo}>
+                <ThemedText type="body">{template.name}</ThemedText>
+                <ThemedText
+                  type="small"
+                  numberOfLines={1}
+                  style={{ color: theme.textSecondary }}
+                >
+                  {template.content}
+                </ThemedText>
+              </View>
+              <Feather name="edit-2" size={16} color={theme.textSecondary} />
+            </Pressable>
+          ))}
+        </View>
+      </View>
+
       <View style={styles.section}>
         <ThemedText
           type="small"
@@ -146,47 +391,6 @@ export default function SettingsScreen({ navigation }: SettingsScreenProps) {
             icon="phone-off"
             title="Ring Timeout"
             subtitle={`Mark as no answer after ${settings.ringTimeout}s`}
-          />
-        </View>
-      </View>
-
-      <View style={styles.section}>
-        <ThemedText
-          type="small"
-          style={[styles.sectionTitle, { color: theme.textSecondary }]}
-        >
-          Auto SMS
-        </ThemedText>
-        <View style={styles.sectionContent}>
-          <SettingRow
-            icon="message-square"
-            title="Follow Up SMS"
-            subtitle="Auto-send after marking as Follow Up"
-            value={settings.autoSms.follow_up}
-            onToggle={(val) => handleToggle("follow_up", val)}
-          />
-          <SettingRow
-            icon="calendar"
-            title="Meeting SMS"
-            subtitle="Auto-send after booking meeting"
-            value={settings.autoSms.meeting_booked}
-            onToggle={(val) => handleToggle("meeting_booked", val)}
-          />
-        </View>
-      </View>
-
-      <View style={styles.section}>
-        <ThemedText
-          type="small"
-          style={[styles.sectionTitle, { color: theme.textSecondary }]}
-        >
-          Business Hours
-        </ThemedText>
-        <View style={styles.sectionContent}>
-          <SettingRow
-            icon="sun"
-            title="Operating Hours"
-            subtitle={`${settings.businessHours.start}:00 AM - ${settings.businessHours.end > 12 ? settings.businessHours.end - 12 : settings.businessHours.end}:00 ${settings.businessHours.end >= 12 ? "PM" : "AM"}`}
           />
         </View>
       </View>
@@ -243,6 +447,12 @@ const styles = StyleSheet.create({
   section: {
     gap: Spacing.sm,
   },
+  sectionHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: Spacing.sm,
+  },
   sectionTitle: {
     textTransform: "uppercase",
     letterSpacing: 1,
@@ -253,6 +463,13 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg,
     overflow: "hidden",
     gap: 1,
+  },
+  addButton: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
   },
   settingRow: {
     flexDirection: "row",
@@ -271,11 +488,65 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
+  templateRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: Spacing.lg,
+    gap: Spacing.md,
+  },
+  templateInfo: {
+    flex: 1,
+    gap: 2,
+  },
   footer: {
     alignItems: "center",
     paddingVertical: Spacing.xl,
   },
   footerText: {
     opacity: 0.5,
+  },
+  editorHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+    marginBottom: Spacing.lg,
+  },
+  backButton: {
+    padding: Spacing.xs,
+  },
+  editorField: {
+    marginBottom: Spacing.lg,
+  },
+  fieldLabel: {
+    textTransform: "uppercase",
+    letterSpacing: 1,
+    marginBottom: Spacing.sm,
+  },
+  input: {
+    borderWidth: 1,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+    fontSize: 16,
+  },
+  textArea: {
+    borderWidth: 1,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+    fontSize: 16,
+    minHeight: 140,
+    textAlignVertical: "top",
+  },
+  chipRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: Spacing.sm,
+  },
+  chip: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.full,
+  },
+  saveButton: {
+    marginTop: Spacing.lg,
   },
 });
