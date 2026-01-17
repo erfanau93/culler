@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { Feather } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
-import * as FileSystem from "expo-file-system";
+import * as LegacyFileSystem from "expo-file-system/legacy";
 import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
@@ -90,7 +90,7 @@ export default function CampaignSetupScreen({
         const content = await response.text();
         processCSVContent(content, file.name);
       } else {
-        const content = await FileSystem.readAsStringAsync(file.uri);
+        const content = await LegacyFileSystem.readAsStringAsync(file.uri);
         processCSVContent(content, file.name);
       }
     } catch (error) {
