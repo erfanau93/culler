@@ -11,6 +11,8 @@ import { LeadCard } from "@/components/LeadCard";
 import { CallButton } from "@/components/CallButton";
 import { DispositionButton } from "@/components/DispositionButton";
 import { EmptyState } from "@/components/EmptyState";
+import { SMSTemplateModal } from "@/components/SMSTemplateModal";
+import { EmailTemplateModal } from "@/components/EmailTemplateModal";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import {
@@ -22,6 +24,7 @@ import {
   updateSessionStats,
   getSessionStats,
   addTimelineEvent,
+  getSettings,
 } from "@/lib/storage";
 import type { Lead, Campaign, DispositionType } from "@/types";
 
@@ -43,6 +46,11 @@ export default function DialScreen({ navigation }: DialScreenProps) {
   const [showDispositions, setShowDispositions] = useState(false);
   const [notes, setNotes] = useState("");
   const [callStartTime, setCallStartTime] = useState<number | null>(null);
+
+  const [showSMSModal, setShowSMSModal] = useState(false);
+  const [showEmailModal, setShowEmailModal] = useState(false);
+  const [lastDisposition, setLastDisposition] = useState<DispositionType | undefined>();
+  const [processedLead, setProcessedLead] = useState<Lead | null>(null);
 
   const loadData = useCallback(async () => {
     const allCampaigns = await getCampaigns();
@@ -103,6 +111,8 @@ export default function DialScreen({ navigation }: DialScreenProps) {
     if (!currentLead || !activeCampaign) return;
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+    const leadToProcess = currentLead;
 
     await updateLead(currentLead.id, {
       status: disposition,
@@ -180,6 +190,33 @@ export default function DialScreen({ navigation }: DialScreenProps) {
     const newQueue = dialQueue.filter((l) => l.id !== currentLead.id);
     setDialQueue(newQueue);
     setCurrentLead(newQueue[0] || null);
+
+    const settings = await getSettings();
+    const shouldShowSMS =
+      (disposition === "follow_up" && settings.autoSms?.follow_up) ||
+      (disposition === "meeting_booked" && settings.autoSms?.meeting_booked);
+
+    if (shouldShowSMS) {
+      setProcessedLead(leadToProcess);
+      setLastDisposition(disposition);
+      setShowSMSModal(true);
+    }
+  };
+
+  const handleSMSModalClose = () => {
+    setShowSMSModal(false);
+    if (processedLead?.email && lastDisposition === "meeting_booked") {
+      setShowEmailModal(true);
+    } else {
+      setProcessedLead(null);
+      setLastDisposition(undefined);
+    }
+  };
+
+  const handleEmailModalClose = () => {
+    setShowEmailModal(false);
+    setProcessedLead(null);
+    setLastDisposition(undefined);
   };
 
   const handleSkip = () => {
@@ -304,6 +341,20 @@ export default function DialScreen({ navigation }: DialScreenProps) {
           />
         </View>
       )}
+
+      <SMSTemplateModal
+        visible={showSMSModal}
+        onClose={handleSMSModalClose}
+        lead={processedLead}
+        disposition={lastDisposition}
+      />
+
+      <EmailTemplateModal
+        visible={showEmailModal}
+        onClose={handleEmailModalClose}
+        lead={processedLead}
+        disposition={lastDisposition}
+      />
     </ThemedView>
   );
 }
