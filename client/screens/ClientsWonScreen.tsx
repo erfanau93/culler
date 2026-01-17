@@ -75,7 +75,7 @@ export default function ClientsWonScreen({ navigation }: ClientsWonScreenProps) 
           </ThemedText>
         </View>
         <View style={styles.clientInfo}>
-          <ThemedText type="subtitle">
+          <ThemedText type="body" style={{ fontWeight: "600" }}>
             {item.firstName} {item.lastName}
           </ThemedText>
           {item.company ? (

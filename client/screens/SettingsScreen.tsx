@@ -60,7 +60,7 @@ export default function SettingsScreen({ navigation }: SettingsScreenProps) {
 
   const loadData = useCallback(async () => {
     const savedSettings = await getSettings();
-    setSettings(savedSettings);
+    setSettings((prev) => ({ ...prev, ...savedSettings }));
     const savedTemplates = await getSMSTemplates();
     setTemplates(savedTemplates);
   }, []);

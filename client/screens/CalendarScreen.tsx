@@ -197,7 +197,7 @@ export default function CalendarScreen({ navigation }: CalendarScreenProps) {
       </View>
 
       <View style={styles.meetingsSection}>
-        <ThemedText type="subtitle" style={styles.meetingsTitle}>
+        <ThemedText type="body" style={[styles.meetingsTitle, { fontWeight: "600" }]}>
           {selectedDate.toDateString() === new Date().toDateString()
             ? "Today's Meetings"
             : `Meetings on ${selectedDate.toLocaleDateString()}`}
@@ -212,7 +212,7 @@ export default function CalendarScreen({ navigation }: CalendarScreenProps) {
               <View style={[styles.meetingCard, { backgroundColor: theme.surface }]}>
                 <View style={[styles.meetingIndicator, { backgroundColor: theme.primary }]} />
                 <View style={styles.meetingContent}>
-                  <ThemedText type="subtitle">{item.leadName}</ThemedText>
+                  <ThemedText type="body" style={{ fontWeight: "600" }}>{item.leadName}</ThemedText>
                   <View style={styles.meetingMeta}>
                     <Feather name="clock" size={12} color={theme.textSecondary} />
                     <ThemedText type="small" style={{ color: theme.textSecondary }}>

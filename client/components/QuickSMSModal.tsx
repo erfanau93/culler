@@ -129,7 +129,7 @@ export function QuickSMSModal({ visible, onClose, lead }: QuickSMSModalProps) {
                   onPress={() => handleSelectTemplate(item)}
                 >
                   <View style={styles.templateHeader}>
-                    <ThemedText type="subtitle" style={{ color: theme.text }}>
+                    <ThemedText type="body" style={{ color: theme.text, fontWeight: "600" }}>
                       {item.name}
                     </ThemedText>
                     <Feather name="chevron-right" size={20} color={theme.textSecondary} />

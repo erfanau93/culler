@@ -75,7 +75,7 @@ export function ActivityGraph({ data }: ActivityGraphProps) {
   return (
     <View style={[styles.container, { backgroundColor: theme.surface }]}>
       <View style={styles.header}>
-        <ThemedText type="subtitle">Daily Activity</ThemedText>
+        <ThemedText type="body" style={{ fontWeight: "600" }}>Daily Activity</ThemedText>
         <View style={styles.legend}>
           <View style={styles.legendItem}>
             <View style={[styles.legendDot, { backgroundColor: theme.primary }]} />
