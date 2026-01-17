@@ -1,0 +1,298 @@
+If this is APK-only, founder-built, power-user software, here’s what is actually needed (not nice-to-have, not enterprise bloat).
+
+Below is the lean but lethal feature set for an Android autodialler + CRM that someone would actually use all day.
+
+1. Core Dialling Engine (NON-NEGOTIABLE)
+
+If this isn’t perfect, the app is useless.
+
+Required
+
+Power Dialer
+
+Auto-dial next number after hang-up (configurable delay: 3–30s)
+
+Skip logic (invalid, DNC, already won, etc.)
+
+SIM-based calling (no VoIP needed initially)
+
+Call result auto-detection
+
+Ring timeout → “Not answered”
+
+Call duration < X sec → “No answer” or “Wrong number”
+
+Instant post-call disposition modal
+
+Big buttons (thumb-friendly)
+
+Keyboard shortcuts (optional but 🔥)
+
+Nice but powerful
+
+Voicemail detection (basic heuristics)
+
+Call retry rules (e.g. retry no-answer in 2 days)
+
+2. Lead System (CSV → Actionable Queue)
+
+Your CSV intake must be bulletproof.
+
+Required
+
+CSV upload with:
+
+Column mapping UI
+
+Auto-normalize phone numbers
+
+Duplicate detection (phone + email)
+
+Campaign concept
+
+Each CSV = one campaign/list
+
+Dial queue engine
+
+Sort by priority
+
+Resume where you left off
+
+Required CSV fields (minimum)
+first_name
+last_name
+phone
+email
+company
+timezone (optional)
+custom_1…custom_n
+
+3. Disposition System (This is the HEART)
+
+Your statuses are correct. Add rules.
+
+Core Dispositions
+
+Not Answered
+
+Not Interested
+
+Follow Up
+
+Call Back
+
+Meeting Booked
+
+Won
+
+DNC (missing but critical)
+
+Each disposition controls:
+
+❓Send SMS? (Y/N)
+
+❓Send Email? (Y/N)
+
+❓Create Reminder? (time-based)
+
+❓Remove from dial queue?
+
+❓Lock status?
+
+This is what separates toy apps from real tools.
+
+4. SMS Engine (High ROI, Low Complexity)
+
+This will win deals.
+
+Required
+
+Template system
+
+Dynamic variables from CSV
+
+Conditional blocks (advanced later)
+
+Auto-send after call
+
+Manual send anytime
+
+STOP handling (auto mark DNC)
+
+Example template
+Hey {{first_name}}, thanks for the quick chat.
+As mentioned, this is about {{service}}.
+Let me know a good time to reconnect.
+– {{caller_name}}
+
+5. Email Engine (Draft-first, Not Auto-send)
+
+Auto-sending emails causes problems. Drafting is perfect.
+
+Required
+
+Gmail / Outlook draft creation
+
+Dynamic variables
+
+Attachments (optional v2)
+
+Signature support
+
+6. Reminders & Task Engine (Do NOT skip)
+
+Without this, follow-ups die.
+
+Required
+
+Reminder types:
+
+Call back at exact time
+
+Follow up in X days
+
+Meeting reminder (2 days / 1 day / 1 hr)
+
+Push notifications
+
+Snooze logic
+
+7. Lead Profile (Minimal, Fast)
+
+No Salesforce nonsense.
+
+Required
+
+Lead summary
+
+Call history
+
+SMS / Email timeline
+
+Notes (fast typing)
+
+Status + next action
+
+8. Dial Session UX (This matters)
+
+This is where users live.
+
+Required UI
+
+One-screen workflow:
+
+Lead card
+
+Call button
+
+Quick notes
+
+Outcome buttons
+
+Gesture-based actions
+
+Swipe → skip
+
+Long press → DNC
+
+Dark / light toggle (glassmorphism)
+
+Think Apple website + Linear + iOS Shortcuts.
+
+9. Analytics (Minimum but motivating)
+
+Don’t overbuild.
+
+Required
+
+Calls per session
+
+Connect rate
+
+Outcomes per campaign
+
+Follow-ups due today
+
+10. Settings (Power-user switches)
+
+Make everything configurable.
+
+Required toggles
+
+Dial delay
+
+Ring timeout
+
+Auto-SMS per status
+
+Business hours
+
+Retry rules
+
+Default templates per disposition
+
+11. Data & Safety (Even if APK-only)
+
+Still important.
+
+Required
+
+Local DB (SQLite)
+
+Optional cloud backup (Supabase)
+
+CSV export
+
+One-tap “wipe device data”
+
+12. Advanced (v2 — but think now)
+
+Only build if v1 sticks.
+
+Inbound call matching
+
+Voice notes → text
+
+Auto summary after call (AI)
+
+Objection tagging
+
+Multi-SIM support
+
+Predictive dialer (careful)
+
+What you DIDN’T mention (but must exist)
+
+These are silent killers if missing:
+
+DNC status
+
+Timezone-aware dialing
+
+Resume dial session
+
+Retry logic
+
+Instant note-taking
+
+One-hand UX
+
+Speed > beauty
+
+If I were you
+
+I’d build v1 with ONLY these 7 things:
+
+CSV → campaign
+
+Power dialer
+
+Dispositions + rules
+
+Auto SMS
+
+Reminders
+
+Lead timeline
+
+Brutally fast UX

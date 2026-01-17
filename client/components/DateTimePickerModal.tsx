@@ -1,11 +1,10 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   View,
   StyleSheet,
   Modal,
   Pressable,
   ScrollView,
-  Platform,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -13,7 +12,9 @@ import * as Haptics from "expo-haptics";
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { useTheme } from "@/hooks/useTheme";
-import { Spacing, BorderRadius } from "@/constants/theme";
+import { Spacing, BorderRadius, DispositionColors } from "@/constants/theme";
+import { getTasks } from "@/lib/storage";
+import type { Task } from "@/types";
 
 interface DateTimePickerModalProps {
   visible: boolean;
@@ -34,6 +35,25 @@ export function DateTimePickerModal({
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [selectedHour, setSelectedHour] = useState(new Date().getHours());
   const [selectedMinute, setSelectedMinute] = useState(0);
+  const [existingMeetings, setExistingMeetings] = useState<Task[]>([]);
+
+  const loadExistingMeetings = useCallback(async () => {
+    const allTasks = await getTasks();
+    const meetings = allTasks.filter(
+      (t) => (t.type === "meeting" || t.type === "call_back") && !t.isCompleted
+    );
+    setExistingMeetings(meetings);
+  }, []);
+
+  useEffect(() => {
+    if (visible) {
+      loadExistingMeetings();
+      setSelectedDate(new Date());
+      const now = new Date();
+      setSelectedHour(now.getHours() + 1);
+      setSelectedMinute(0);
+    }
+  }, [visible, loadExistingMeetings]);
 
   const today = new Date();
   const dates: Date[] = [];
@@ -70,6 +90,26 @@ export function DateTimePickerModal({
     return formatDate(date);
   };
 
+  const getMeetingsForDate = (date: Date): Task[] => {
+    return existingMeetings.filter((m) => {
+      const meetingDate = new Date(m.scheduledFor);
+      return meetingDate.toDateString() === date.toDateString();
+    });
+  };
+
+  const getMeetingCount = (date: Date): number => {
+    return getMeetingsForDate(date).length;
+  };
+
+  const formatMeetingTime = (timestamp: number): string => {
+    const date = new Date(timestamp);
+    const hour = date.getHours();
+    const minute = date.getMinutes();
+    const period = hour >= 12 ? "PM" : "AM";
+    const displayHour = hour > 12 ? hour - 12 : hour === 0 ? 12 : hour;
+    return `${displayHour}:${minute.toString().padStart(2, "0")} ${period}`;
+  };
+
   const handleConfirm = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     const finalDate = new Date(selectedDate);
@@ -94,6 +134,8 @@ export function DateTimePickerModal({
     const displayHour = hour > 12 ? hour - 12 : hour === 0 ? 12 : hour;
     return `${displayHour}:${minute.toString().padStart(2, "0")} ${period}`;
   };
+
+  const selectedDateMeetings = getMeetingsForDate(selectedDate);
 
   return (
     <Modal
@@ -122,6 +164,7 @@ export function DateTimePickerModal({
             >
               {dates.map((date) => {
                 const isSelected = date.toDateString() === selectedDate.toDateString();
+                const meetingCount = getMeetingCount(date);
                 return (
                   <Pressable
                     key={date.getTime()}
@@ -129,7 +172,7 @@ export function DateTimePickerModal({
                       styles.dateChip,
                       {
                         backgroundColor: isSelected ? theme.primary : theme.surface,
-                        borderColor: isSelected ? theme.primary : theme.border,
+                        borderColor: isSelected ? theme.primary : meetingCount > 0 ? DispositionColors.meetingBooked : theme.border,
                       },
                     ]}
                     onPress={() => handleDateSelect(date)}
@@ -143,11 +186,40 @@ export function DateTimePickerModal({
                     >
                       {getDateLabel(date)}
                     </ThemedText>
+                    {meetingCount > 0 ? (
+                      <View style={[styles.meetingBadge, { backgroundColor: isSelected ? "#000" : DispositionColors.meetingBooked }]}>
+                        <ThemedText type="small" style={{ color: isSelected ? theme.primary : "#000", fontSize: 10 }}>
+                          {meetingCount}
+                        </ThemedText>
+                      </View>
+                    ) : null}
                   </Pressable>
                 );
               })}
             </ScrollView>
           </View>
+
+          {selectedDateMeetings.length > 0 ? (
+            <View style={[styles.existingMeetingsSection, { backgroundColor: theme.surfaceVariant }]}>
+              <View style={styles.existingMeetingsHeader}>
+                <Feather name="alert-circle" size={14} color={DispositionColors.meetingBooked} />
+                <ThemedText type="small" style={{ color: DispositionColors.meetingBooked }}>
+                  {selectedDateMeetings.length} existing {selectedDateMeetings.length === 1 ? "meeting" : "meetings"}
+                </ThemedText>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                <View style={styles.existingMeetingsList}>
+                  {selectedDateMeetings.map((meeting) => (
+                    <View key={meeting.id} style={[styles.existingMeetingChip, { backgroundColor: theme.surface }]}>
+                      <ThemedText type="small" style={{ color: theme.text }}>
+                        {formatMeetingTime(meeting.scheduledFor)} - {meeting.leadName}
+                      </ThemedText>
+                    </View>
+                  ))}
+                </View>
+              </ScrollView>
+            </View>
+          ) : null}
 
           {showTime ? (
             <View style={styles.section}>
@@ -220,6 +292,7 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.lg,
     paddingBottom: Spacing["4xl"],
     paddingHorizontal: Spacing.lg,
+    maxHeight: "85%",
   },
   header: {
     flexDirection: "row",
@@ -242,10 +315,41 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   dateChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     borderRadius: BorderRadius.full,
     borderWidth: 1,
+  },
+  meetingBadge: {
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 4,
+  },
+  existingMeetingsSection: {
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+    marginBottom: Spacing.lg,
+  },
+  existingMeetingsHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+    marginBottom: Spacing.sm,
+  },
+  existingMeetingsList: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+  },
+  existingMeetingChip: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.sm,
   },
   timeList: {
     gap: Spacing.sm,

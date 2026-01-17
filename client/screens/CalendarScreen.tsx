@@ -2,11 +2,12 @@ import React, { useState, useEffect, useCallback } from "react";
 import {
   View,
   StyleSheet,
-  ScrollView,
   Pressable,
   FlatList,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
+import { useRoute } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 
@@ -24,6 +25,15 @@ interface CalendarScreenProps {
 export default function CalendarScreen({ navigation }: CalendarScreenProps) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
+  const route = useRoute();
+  const isInTab = route.name === "CalendarTab";
+  
+  let tabBarHeight = 0;
+  try {
+    tabBarHeight = useBottomTabBarHeight();
+  } catch {
+    tabBarHeight = 0;
+  }
   const [meetings, setMeetings] = useState<Task[]>([]);
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [currentMonth, setCurrentMonth] = useState(new Date());
@@ -127,11 +137,15 @@ export default function CalendarScreen({ navigation }: CalendarScreenProps) {
   const selectedMeetings = getMeetingsForDate(selectedDate);
 
   return (
-    <ThemedView style={[styles.container, { paddingTop: insets.top }]}>
+    <ThemedView style={[styles.container, { paddingTop: insets.top + Spacing.lg, paddingBottom: isInTab ? tabBarHeight : insets.bottom }]}>
       <View style={styles.header}>
-        <Pressable onPress={() => navigation.goBack()} style={styles.backButton}>
-          <Feather name="arrow-left" size={24} color={theme.text} />
-        </Pressable>
+        {isInTab ? (
+          <View style={styles.placeholder} />
+        ) : (
+          <Pressable onPress={() => navigation.goBack()} style={styles.backButton}>
+            <Feather name="arrow-left" size={24} color={theme.text} />
+          </Pressable>
+        )}
         <ThemedText type="h3">Calendar</ThemedText>
         <View style={styles.placeholder} />
       </View>

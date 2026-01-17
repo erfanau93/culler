@@ -102,12 +102,18 @@ export default function DialScreen({ navigation }: DialScreenProps) {
       setCallStartTime(Date.now());
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
 
-      if (Platform.OS !== "web") {
-        const phoneUrl = `tel:${currentLead.phone}`;
-        const canOpen = await Linking.canOpenURL(phoneUrl);
-        if (canOpen) {
-          await Linking.openURL(phoneUrl);
+      const phoneUrl = `tel:${currentLead.phone}`;
+      try {
+        if (Platform.OS === "web") {
+          window.open(phoneUrl, "_self");
+        } else {
+          const canOpen = await Linking.canOpenURL(phoneUrl);
+          if (canOpen) {
+            await Linking.openURL(phoneUrl);
+          }
         }
+      } catch (error) {
+        console.log("Could not open phone URL:", error);
       }
     }
   };

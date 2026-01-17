@@ -7,6 +7,7 @@ import { Platform, StyleSheet } from "react-native";
 import DialScreen from "@/screens/DialScreen";
 import LeadsScreen from "@/screens/LeadsScreen";
 import TasksScreen from "@/screens/TasksScreen";
+import CalendarScreen from "@/screens/CalendarScreen";
 import StatsScreen from "@/screens/StatsScreen";
 import { useTheme } from "@/hooks/useTheme";
 
@@ -14,6 +15,7 @@ export type MainTabParamList = {
   DialTab: undefined;
   LeadsTab: undefined;
   TasksTab: undefined;
+  CalendarTab: undefined;
   StatsTab: undefined;
 };
 
@@ -76,6 +78,16 @@ export default function MainTabNavigator() {
           title: "Tasks",
           tabBarIcon: ({ color, size }) => (
             <Feather name="check-circle" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="CalendarTab"
+        component={CalendarScreen}
+        options={{
+          title: "Calendar",
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="calendar" size={size} color={color} />
           ),
         }}
       />
